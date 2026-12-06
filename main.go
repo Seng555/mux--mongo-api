@@ -1,30 +1,25 @@
-// main.go
 package main
 
 import (
 	"log"
+	"net/http"
+	"os"
+
 	"mux-mongo-api/src/configs"
 	"mux-mongo-api/src/router"
-	"net/http"
 
 	"github.com/gorilla/mux"
 )
 
 func main() {
-
-	// Run database
 	if configs.DB == nil {
-		log.Fatal("MongoDB connection not established. Exiting...")
+		log.Fatal("MongoDB connection not established. Check MONGOURI and MONGODB.")
 	}
 
-	// Routes path are defined
 	r := mux.NewRouter()
-	router.SetupUserRoutes(r)
-	// Use the ErrorHandlerMiddleware globally
-	//r.Use(middleware.ErrorHandlerMiddleware)
+	router.SetupAuthRoutes(r)
 
-	// Start the server
-	serverAddr := ":8080"
-	log.Printf("Server is listening on %s...\n", serverAddr)
-	log.Fatal(http.ListenAndServe(serverAddr, r))
+	addr := ":" + configs.EnvPort()
+	log.Printf("listening on %s", addr)
+	log.Fatal(http.ListenAndServe(addr, r))
 }

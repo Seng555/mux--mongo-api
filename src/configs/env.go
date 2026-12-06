@@ -28,3 +28,10 @@ func EnvPrivateKey() string {
 	loadEnv()
 	return os.Getenv("SERVER_KEY")
 }
+
+func EnvPort() string {
+	if port := os.Getenv("PORT"); port != "" {
+		return port
+	}
+	return "8080"
+}

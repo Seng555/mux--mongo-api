@@ -11,7 +11,7 @@ import (
 type User struct {
 	Id primitive.ObjectID `json:"_id,omitempty" bson:"_id,omitempty"`
 	Email        string     `json:"email" validate:"required,email"`
-	Password     string     `json:"password" validate:"required"`
+	Password     string     `json:"-" validate:"required"`
 	FirstName    string     `json:"firstName,omitempty"`
 	LastName     string     `json:"lastName,omitempty"`
 	IdCard       string     `json:"idCard,omitempty"`
@@ -52,3 +52,4 @@ const (
 	UserTypeStandard = 0
 	UserTypeVIP      = 1
 )
+

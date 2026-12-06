@@ -1,20 +1,21 @@
-// router/user.go
 package router
 
 import (
-	usersController "mux-mongo-api/src/controller"
+	"mux-mongo-api/src/controller"
 	"mux-mongo-api/src/middleware"
 
 	"github.com/gorilla/mux"
 )
 
-// SetupUserRoutes sets up routes for "/api/user"
-func SetupUserRoutes(r *mux.Router) {
-	userRouter := r.PathPrefix("/api/auth").Subrouter()
-	// Middleware to check JWT token
-	userRouter.Use(middleware.CheckToken)
-	//handles the /api/auth/register endpoint
-	userRouter.HandleFunc("/register", usersController.CreateUser).Methods("POST")
-	//handles the /api/auth/login endpoint
-	userRouter.HandleFunc("/login", usersController.LoginUser).Methods("POST")
+// SetupAuthRoutes registers the public auth endpoints and the protected profile endpoint.
+func SetupAuthRoutes(r *mux.Router) {
+	auth := r.PathPrefix("/api/auth").Subrouter()
+
+	// Register and login cannot sit behind token middleware: a caller has no token yet.
+	auth.HandleFunc("/register", controller.CreateUser).Methods("POST")
+	auth.HandleFunc("/login", controller.LoginUser).Methods("POST")
+
+	protected := r.PathPrefix("/api/auth").Subrouter()
+	protected.Use(middleware.CheckToken)
+	protected.HandleFunc("/me", controller.CurrentUser).Methods("GET")
 }

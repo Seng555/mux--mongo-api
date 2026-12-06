@@ -1,10 +1,5 @@
-# Ignore temporary files
-tmp/
 
-# Ignore binary files
-*.exe
-*.dll
 .env
+*.exe
+bin/
 
-# Ignore dependencies
-vendor/

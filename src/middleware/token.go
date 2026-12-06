@@ -1,92 +1,83 @@
-// middleware/token.go
 package middleware
 
 import (
 	"context"
 	"errors"
-	"mux-mongo-api/src/configs"
 	"net/http"
 	"strings"
 
-	"github.com/dgrijalva/jwt-go"
+	"mux-mongo-api/src/configs"
+
+	"github.com/golang-jwt/jwt/v4"
 )
 
+type contextKey string
+
+const userContextKey contextKey = "auth"
+
 type UserInfo struct {
-	Id string `json:"id"`
-	// Add other user information as needed
+	ID string `json:"id"`
 }
 
-// CheckToken is a middleware to check the JWT token
+// CheckToken rejects a request without a valid bearer token.
 func CheckToken(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, err := extractToken(r)
 		if err != nil {
-			HandleBadRequest(w, http.StatusUnauthorized, "Invalid token")
+			HandleUnauthorized(w, "missing or malformed authorization header")
 			return
 		}
 
-		// Validate and extract user information from the token
-		userInfo, err := decodeJWT(token)
+		info, err := decodeJWT(token)
 		if err != nil {
-			HandleBadRequest(w, http.StatusUnauthorized, "Invalid token")
+			HandleUnauthorized(w, "invalid or expired token")
 			return
 		}
 
-		// Add user information to the request context
-		ctx := context.WithValue(r.Context(), "auth", userInfo)
-		r = r.WithContext(ctx)
-
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userContextKey, info)))
 	})
 }
 
-// extractToken extracts the JWT token from the request headers
-func extractToken(r *http.Request) (string, error) {
-	// Get the Authorization header
-	authHeader := r.Header.Get("Authorization")
-	if authHeader == "" {
-		return "", errors.New("no token provided")
-	}
-
-	// Token usually has a format "Bearer <token>"
-	// Split the header value to get the token part
-	authParts := strings.Split(authHeader, " ")
-	if len(authParts) != 2 || authParts[0] != "Bearer" {
-		return "", errors.New("no token provided")
-	}
-
-	// Extract and return the actual token value
-	token := authParts[1]
-	//log.Print(token);
-	return token, nil
+// UserFrom returns the caller stored on the request context.
+func UserFrom(ctx context.Context) (*UserInfo, bool) {
+	info, ok := ctx.Value(userContextKey).(*UserInfo)
+	return info, ok
 }
 
-// validateToken validates the JWT token and extracts user information
+func extractToken(r *http.Request) (string, error) {
+	header := r.Header.Get("Authorization")
+	if header == "" {
+		return "", errors.New("no token provided")
+	}
+
+	parts := strings.Fields(header)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", errors.New("authorization header must be Bearer <token>")
+	}
+
+	return parts[1], nil
+}
+
 func decodeJWT(tokenString string) (*UserInfo, error) {
-	// Parse the token
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		// Check the signing method
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("Unexpected signing method")
+			return nil, errors.New("unexpected signing method")
 		}
-		// Provide the secret key for validation
 		return []byte(configs.EnvPrivateKey()), nil
 	})
-
-	// Check for errors
-	if err != nil {
-		return nil, err
+	if err != nil || !token.Valid {
+		return nil, errors.New("invalid token")
 	}
 
-	// Verify and parse claims
-	if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-		// Extract user information from claims
-		userInfo := &UserInfo{
-			Id: claims["id"].(string),
-			// Add other user information as needed
-		}
-		return userInfo, nil
-	} else {
-		return nil, errors.New("Invalid token")
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, errors.New("invalid claims")
 	}
+
+	id, ok := claims["id"].(string)
+	if !ok || id == "" {
+		return nil, errors.New("token has no subject")
+	}
+
+	return &UserInfo{ID: id}, nil
 }
